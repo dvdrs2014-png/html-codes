@@ -94,12 +94,12 @@ kbd{font:800 14px var(--texto);background:var(--crema);color:var(--tinta);border
   </div>
   <div class="fila"><button class="btn" id="bVolver">Cambiar cantidad de jugadores</button></div>
   </div>
-  <div class="fila"><button class="btn" data-op="sonido"></button><button class="btn" data-op="calidad"></button><button class="btn" data-op="mov"></button><button class="btn" data-op="lado"></button><button class="btn" data-op="fps"></button></div>
+  <div class="fila"><button class="btn" data-op="sonido"></button><button class="btn" data-op="calidad"></button><button class="btn" data-op="mov"></button><button class="btn" data-op="nitida"></button><button class="btn" data-op="lado"></button><button class="btn" data-op="fps"></button></div>
 </section>
 <section class="panel" id="pausa" hidden>
   <h2>Pausa</h2>
   <div class="fila"><button class="btn main" id="bSeguir">Seguir jugando</button><button class="btn" id="bReiniciar">Reiniciar nivel</button><button class="btn" id="bMenu">Volver al menú</button></div>
-  <div class="fila"><button class="btn" data-op="sonido"></button><button class="btn" data-op="calidad"></button><button class="btn" data-op="mov"></button><button class="btn" data-op="lado"></button><button class="btn" data-op="fps"></button></div>
+  <div class="fila"><button class="btn" data-op="sonido"></button><button class="btn" data-op="calidad"></button><button class="btn" data-op="mov"></button><button class="btn" data-op="nitida"></button><button class="btn" data-op="lado"></button><button class="btn" data-op="fps"></button></div>
 </section>
 <section class="panel" id="fin" hidden>
   <h2 id="finT"></h2><p id="finP"></p>
@@ -350,7 +350,7 @@ function iniciar(){
 'use strict';
 const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z);
 /* ---------- Guardado y opciones ---------- */
-let G={abierto:0,mejor:[],sonido:true,graf:0,niv:0,fps:false,dos:false,lado:false,nivD:3,abiertoDuo:0,mov:matchMedia('(prefers-reduced-motion: reduce)').matches?false:true};
+let G={abierto:0,mejor:[],sonido:true,graf:0,nv1:0,nitida:true,fps:false,dos:false,lado:false,nv2:3,abiertoDuo:0,mov:matchMedia('(prefers-reduced-motion: reduce)').matches?false:true};
 try{Object.assign(G,JSON.parse(localStorage.getItem('brote')||'{}'))}catch(e){}
 const guardar=()=>{try{localStorage.setItem('brote',JSON.stringify(G))}catch(e){}};
 
@@ -360,33 +360,33 @@ const partida=()=>!!duo&&G.dos&&estado!=='menu';// true = pantalla dividida
 const activo=()=>duo?duo.js[foco]:S;
 let W=null,S=null,estado='menu';
 /* ---------- Render ---------- */
-let ren;try{ren=new T.WebGLRenderer({canvas:$('c'),antialias:G.graf===2,stencil:false,precision:G.graf===2?'highp':'mediump',powerPreference:'high-performance'})}catch(e){$('menu').innerHTML='<h2>Sin 3D</h2><p>Este navegador no tiene WebGL activado.</p>';return}
+let ren;try{ren=new T.WebGLRenderer({canvas:$('c'),antialias:true,stencil:false,powerPreference:'high-performance'})}catch(e){$('menu').innerHTML='<h2>Sin 3D</h2><p>Este navegador no tiene WebGL activado.</p>';return}
 ren.shadowMap.type=T.PCFSoftShadowMap;
-const esc=new T.Scene(),cams=[0,1].map(()=>new T.PerspectiveCamera(62,1,.1,900)),cam=cams[0];
+const esc=new T.Scene(),cams=[0,1].map(()=>new T.PerspectiveCamera(62,1,.4,900)),cam=cams[0];
 esc.fog=new T.Fog('#fff',45,215);
 const hemi=new T.HemisphereLight('#fff','#777',.62),sol=new T.DirectionalLight('#fff',.75);
 sol.castShadow=true;sol.shadow.mapSize.set(768,768);sol.shadow.bias=-.002;
 Object.assign(sol.shadow.camera,{left:-32,right:32,top:32,bottom:-32,near:1,far:130});
 esc.add(hemi,sol,sol.target);
 // Gráficos: 0 automáticos (bajan solos si el equipo no llega), 1 livianos, 2 altos con sombras
-// [resolución, distancia de dibujo, pasto y flores]
-const NIV=[[1,1,1],[.8,.9,1],[.7,.8,0],[.55,.65,0],[.42,.5,0]];
+// [tope de resolución (1 = nativa, nunca menos), distancia de dibujo, pasto y flores]
+const NIV=[[1.5,1,1],[1.5,.85,1],[1.25,.7,0],[1.1,.6,0],[1,.5,0]];
 let sumaT=0,cuentaT=0,salta=20,poco=false,lejosK=1,fps=0,placa='';
 try{const g=ren.getContext(),x=g.getExtension('WEBGL_debug_renderer_info');placa=String(x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):'')}catch(e){}
 const sinPlaca=/swiftshader|llvmpipe|software|basic render/i.test(placa);
-if(sinPlaca){G.niv=Math.max(3,G.niv);G.nivD=5}
+if(sinPlaca){G.nv1=Math.max(3,G.nv1);G.nv2=5}
 // De a dos se dibuja el mundo dos veces: niveles propios, más cortos de distancia y sin pasto
 // Empieza en el 3 (liviano) y sube solo si sobra velocidad. Cuarto dato: nubes y rocas de fondo
-const NIV2=[[1,.75,0,1],[.8,.68,0,1],[.65,.6,0,1],[.52,.5,0,1],[.42,.42,0,0],[.33,.36,0,0]];
+const NIV2=[[1.5,.75,0,1],[1.5,.68,0,1],[1.25,.6,0,1],[1.1,.5,0,1],[1,.42,0,0],[1,.36,0,0]];
 let fondo=true,techo=0,bien=0,cad=false,turno=0,dtD=0; // techo: mejor nivel que aguantó; cad: dibuja un cuadro de cada dos, parejo
-const cual=()=>partida()?'nivD':'niv',nivel=()=>G.graf===2?null:(partida()?NIV2:NIV)[G.graf===1?(partida()?5:4):G[cual()]];
+const cual=()=>partida()?'nv2':'nv1',nivel=()=>G.graf===2?null:(partida()?NIV2:NIV)[G.graf===1?(partida()?5:4):G[cual()]];
 function vigilar(ms){if(ms>500)return;if(salta>0){salta--;return}sumaT+=ms;if(++cuentaT<24)return;const m=sumaT/cuentaT;sumaT=cuentaT=0;fps=Math.round(1000/m);medidor();
   if(G.graf===2)return;const dos=partida(),k=cual(),ult=(dos?NIV2:NIV).length-1;
-  if(m>19.5){bien=0;if(!G.graf&&G[k]<ult){if(dos)techo=Math.max(techo,G[k]+1);G[k]=Math.min(G[k]+(m>28?2:1),ult);guardar();salta=12;ajustar()}else if(dos&&!cad){cad=true;salta=12}}
+  if(m>23){bien=0;if(!G.graf&&G[k]<ult){if(dos)techo=Math.max(techo,G[k]+1);G[k]=Math.min(G[k]+(m>34?2:1),ult);guardar();salta=12;ajustar()}else if(dos&&!cad){cad=true;salta=12}}
   else if(dos&&!G.graf&&!cad&&m<17.6&&G[k]>techo&&++bien>=4){bien=0;G[k]--;guardar();salta=12;ajustar()}}
 function ajustar(){const n=nivel();poco=!!n&&!n[2];fondo=!n||n[3]!==0;lejosK=n?n[1]:1;esc.fog.near=45*lejosK;esc.fog.far=215*lejosK;medir();ventana(true)}
-function medidor(){const e=$('fps'),v=G.fps||partida()&&cad&&fps<45;e.hidden=!v;if(v)e.textContent=`${fps} fps · ${G.graf===2?'altos':G.graf===1?'livianos':'automático '+(G[cual()]+1)+'/'+(partida()?6:5)}${cad&&partida()?' · mitad de cuadros':''} · ${ren.info?ren.info.render.triangles:0} triángulos · ${placa.slice(0,90)||'placa desconocida'}`}
-function medir(){const w=innerWidth,h=innerHeight,d=devicePixelRatio||1;const nv=nivel();ren.setPixelRatio(nv?Math.min(d,1.25)*nv[0]:Math.min(d,1.75));ren.setSize(w,h,false);const dos=partida();for(const c of cams){c.aspect=dos?(G.lado?w/2/h:w/(h/2)):w/h;c.fov=c.aspect<1?74:62;c.updateProjectionMatrix()}$('raya').hidden=!dos;$('raya').className=G.lado?'lado':''}
+function medidor(){const e=$('fps'),v=G.fps||partida()&&cad&&fps<45;e.hidden=!v;if(v)e.textContent=`${fps} fps · ${G.graf===2?'altos':G.graf===1?'livianos':'automático '+(G[cual()]+1)+'/'+(partida()?6:5)}${cad&&partida()?' · mitad de cuadros':''} · imagen ${cv.width}×${cv.height} · ${ren.info?ren.info.render.triangles:0} triángulos · ${placa.slice(0,90)||'placa desconocida'}`}
+function medir(){const w=innerWidth,h=innerHeight,d=devicePixelRatio||1;const nv=nivel();ren.setPixelRatio((nv?Math.min(d,nv[0]):Math.min(d,2))*(G.nitida?(sinPlaca?.8:1):.6));ren.setSize(w,h,false);const dos=partida();for(const c of cams){c.aspect=dos?(G.lado?w/2/h:w/(h/2)):w/h;c.fov=c.aspect<1?74:62;c.updateProjectionMatrix()}$('raya').hidden=!dos;$('raya').className=G.lado?'lado':''}
 function calidad(){sumaT=cuentaT=0;salta=20;sol.castShadow=ren.shadowMap.enabled=G.graf===2;ajustar();esc.traverse(o=>{if(o.material)o.material.needsUpdate=true})}
 addEventListener('resize',medir);
 
@@ -605,7 +605,7 @@ function jugar(n){audio();limpiar();const rehacer=!!duo||!S||S.L.n!==n||S.t>0;du
 function pausar(){estado='pausa';limpiar();ver('pausa')}
 function seguir(){audio();limpiar();estado='juega';ver(null)}
 $('bPausa').onclick=pausar;$('bSeguir').onclick=seguir;$('bReiniciar').onclick=()=>repetir();$('bMenu').onclick=$('finB').onclick=menu;
-function opciones(){document.querySelectorAll('[data-op]').forEach(b=>{const k=b.dataset.op;b.textContent={sonido:'Sonido: ',calidad:'Gráficos: ',mov:'Vibración de cámara: ',fps:'Medidor de velocidad: ',lado:'Pantalla para dos: '}[k]+(k==='lado'?(G.lado?'lado a lado':'arriba y abajo'):k==='calidad'?['automáticos','livianos','altos'][G.graf]:G[k]?'sí':'no');b.onclick=()=>{if(k==='calidad'){G.graf=(G.graf+1)%3;if(!G.graf){G.niv=sinPlaca?3:0;G.nivD=sinPlaca?5:3;techo=0;cad=false}}else G[k]=!G[k];guardar();opciones();audio();if(k==='calidad')calidad();if(k==='lado')medir();medidor()}})}
+function opciones(){document.querySelectorAll('[data-op]').forEach(b=>{const k=b.dataset.op;b.textContent={sonido:'Sonido: ',calidad:'Gráficos: ',nitida:'Imagen: ',mov:'Vibración de cámara: ',fps:'Medidor de velocidad: ',lado:'Pantalla para dos: '}[k]+(k==='nitida'?(G.nitida?'nítida':'borrosa y rápida'):k==='lado'?(G.lado?'lado a lado':'arriba y abajo'):k==='calidad'?['automáticos','livianos','altos'][G.graf]:G[k]?'sí':'no');b.onclick=()=>{if(k==='calidad'){G.graf=(G.graf+1)%3;if(!G.graf){G.nv1=sinPlaca?3:0;G.nv2=sinPlaca?5:3;techo=0;cad=false}}else G[k]=!G[k];guardar();opciones();audio();if(k==='calidad')calidad();if(k==='lado')medir();if(k==='nitida')ajustar();medidor()}})}
 function terminar(gano){estado='fin';limpiar();const n=S.L.n,L=S.L;
   if(duo){const ult=n===DUOS.length-1;G.abiertoDuo=Math.max(G.abiertoDuo,Math.min(n+1,DUOS.length-1));guardar();$('finT').textContent=ult?'Otra vez un bosque':'La flor despertó';$('finP').textContent=`${L.Q.final} (Tiempo: ${reloj(S.t)}. Polen entre los dos: ${duo.js[0].polen+duo.js[1].polen} de ${L.polen.length}.)`;$('finA').textContent=ult?'Volver a empezar':'Siguiente capítulo';$('finA').onclick=()=>contar(ult?0:n+1)}
   else if(gano){const todas=S.camp===L.campanas.length,rap=S.t<=L.par,e=1+todas+rap,m=G.mejor[n];G.mejor[n]={e:Math.max(e,m?m.e:0),t:m?Math.min(m.t,S.t):S.t};G.abierto=Math.max(G.abierto,Math.min(n+1,NIVELES.length-1));guardar();
