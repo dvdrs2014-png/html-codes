@@ -111,25 +111,33 @@ kbd{font:800 14px var(--texto);background:var(--crema);color:var(--tinta);border
 const CFG={correr:13,acelSuelo:75,acelAire:20,gravedad:30,salto:13.5,planeo:-3.4,velPlaneo:15,alcance:25,
   acelLiana:17,velMax:29,impulso:4.5,freno:58,coyote:.1,buffer:.14,bufferLiana:.4,vidas:3,abismo:-32};
 const NIVELES=[
- {nombre:'Islas del Alba',semilla:11,islas:9,hueco:[20,30],giro:.55,alto:3,setas:[4],corrientes:[],fragiles:[],movil:0,bichos:.35,volador:0,
+ {nombre:'Islas del Alba',semilla:11,islas:9,hueco:[20,30],giro:.55,alto:3,setas:[4],corrientes:[],fragiles:[],latidos:[6],moviles:[3],aspas:[7],movil:0,bichos:.35,volador:0,
   cielo:['#3f9fb5','#ffe3b0'],mar:'#fff0d2',pasto:'#6cc070',roca:'#a8755f',copa:['#ff9b7a','#f7c65b','#5fb489'],luz:'#fff0cf',nota:0},
- {nombre:'Cañón de los Vientos',semilla:29,islas:11,hueco:[24,40],giro:.8,alto:4,setas:[2,8],corrientes:[3,6,9],fragiles:[],movil:0,bichos:.5,volador:.35,
+ {nombre:'Cañón de los Vientos',semilla:29,islas:11,hueco:[24,40],giro:.8,alto:4,setas:[2,8],corrientes:[3,6,9],fragiles:[],latidos:[5],moviles:[7,11],aspas:[4,10],movil:0,bichos:.5,volador:.35,
   cielo:['#4a5ba8','#ffb49a'],mar:'#ffd2bd',pasto:'#3fa99a',roca:'#7d5674',copa:['#e65f79','#ffb45e','#8a6fd0'],luz:'#ffdcc4',nota:-3},
- {nombre:'Noche de Luciérnagas',semilla:47,islas:13,hueco:[26,46],giro:.95,alto:5,setas:[5,10],corrientes:[4,11],fragiles:[3,7,9],movil:4,bichos:.55,volador:.5,
+ {nombre:'Noche de Luciérnagas',semilla:47,islas:13,hueco:[26,46],giro:.95,alto:5,setas:[5,10],corrientes:[4,11],fragiles:[3,7,9],latidos:[8],moviles:[2,13],aspas:[6,12],movil:4,bichos:.55,volador:.5,
   cielo:['#0d1238','#4b57a5'],mar:'#5f69b8',pasto:'#2f8f8a',roca:'#4a4478',copa:['#48c7c0','#a77be8','#5a83e0'],luz:'#c4ceff',nota:2}
 ];
 function azar(s){return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const lim=(v,a,b)=>v<a?a:v>b?b:v;
 
+// Hojas para pisar entre dos islas: 'latido' (aparecen y desaparecen) o 'movil' (van y vienen)
+function hojas(a,G,dx,dz,dy,tipo){
+  const k=tipo==='latido'?3:2,l=[];
+  for(let j=1;j<=k;j++){const f=j/(k+1),d=a.r+G*f,x=a.x+dx*d,z=a.z+dz*d;
+    l.push(tipo==='latido'?{x,y:a.y+dy*f,z,bx:x,bz:z,r:2.8,on:true,per:4.4,f:j*.5}:{x,y:a.y+dy*f,z,bx:x,bz:z,r:3.7,on:true,amp:2.4,w:.85,f:j*2.2,ux:j%2?dx:-dz,uz:j%2?dz:dx})}
+  return l;
+}
 function crearNivel(n){
-  const C=NIVELES[n],r=azar(C.semilla),islas=[],faroles=[],polen=[],campanas=[],setas=[],corr=[],bichos=[];
+  const C=NIVELES[n],r=azar(C.semilla),islas=[],faroles=[],polen=[],campanas=[],setas=[],corr=[],bichos=[],plats=[],aspas=[];
   let h=0;islas.push({x:0,y:0,z:0,r:11,h:0});
   for(let i=1;i<=C.islas;i++){
     const a=islas[i-1],fin=i===C.islas,fr=C.fragiles.includes(i),rad=fin?15:fr?5.5:8+r()*4;
     h=lim(h+(r()-.5)*2*C.giro,-1.1,1.1);a.h=h;
-    const G=C.hueco[0]+r()*(C.hueco[1]-C.hueco[0]),dx=Math.sin(h),dz=-Math.cos(h),D=a.r+G+rad,dy=(r()-.5)*2*C.alto;
+    const paso2=C.latidos.includes(i)?'latido':C.moviles.includes(i)?'movil':'',G=paso2==='latido'?33:paso2?28:C.hueco[0]+r()*(C.hueco[1]-C.hueco[0]),dx=Math.sin(h),dz=-Math.cos(h),D=a.r+G+rad,dy=(r()-.5)*2*(paso2?1.5:C.alto);
     const b={x:a.x+dx*D,y:a.y+dy,z:a.z+dz*D,r:rad,h,fragil:fr,t:0,caida:0};islas.push(b);
-    if(C.corrientes.includes(i)){
+    if(paso2){for(const o of hojas(a,G,dx,dz,dy,paso2)){plats.push(o);polen.push({x:o.x,y:o.y+1.6,z:o.z},{x:o.x,y:o.y+3.2,z:o.z})}}
+    else if(C.corrientes.includes(i)){
       const k=Math.max(2,Math.round(G/13));
       for(let j=0;j<k;j++){const d=a.r+G*(j+.5)/k;corr.push({x:a.x+dx*d,z:a.z+dz*d,y0:a.y-22,y1:a.y+12,r:5});
         for(let q=0;q<4;q++)polen.push({x:a.x+dx*d,y:a.y+1+q*2.6,z:a.z+dz*d})}
@@ -142,15 +150,16 @@ function crearNivel(n){
       }
       if(r()<C.volador)bichos.push({cx:a.x+dx*(a.r+G*.5)-dz*7,cy:a.y+dy*.5+3,cz:a.z+dz*(a.r+G*.5)+dx*7,rad:3,f:r()*6,v:1.1,vuela:1});
     }
+    if(C.aspas.includes(i))aspas.push({x:b.x,y:b.y,z:b.z,R:b.r*.85,w:.95,f:r()*3});
     if(!fin&&!fr){
       if(i%2===0){const s=r()<.5?1:-1;campanas.push({x:b.x-dz*s*b.r*.5,y:b.y,z:b.z+dx*s*b.r*.5,isla:i})}
-      else if(r()<C.bichos+.25)bichos.push({cx:b.x,cy:b.y+.9,cz:b.z,rad:b.r*.55,f:r()*6,v:.8});
+      else if(r()<C.bichos+.25&&!C.aspas.includes(i))bichos.push({cx:b.x,cy:b.y+.9,cz:b.z,rad:b.r*.55,f:r()*6,v:.8});
       if(C.setas.includes(i)){const ax=b.x+dx*b.r*.55,az=b.z+dz*b.r*.55;setas.push({x:ax,y:b.y,z:az,i});for(let q=0;q<4;q++)polen.push({x:ax,y:b.y+5+q*2.4,z:az})}
     }
   }
   const u=islas[islas.length-1];let largo=0;
   islas.forEach((b,i)=>{if(i){const a=islas[i-1];largo+=Math.hypot(b.x-a.x,b.z-a.z)}b.s=largo});
-  return{n,C,islas,faroles,polen,campanas,setas,corr,bichos,meta:{x:u.x,y:u.y,z:u.z},largo,par:Math.round(largo/8)};
+  return{n,C,islas,faroles,polen,campanas,setas,corr,bichos,plats,aspas,meta:{x:u.x,y:u.y,z:u.z},largo,par:Math.round(largo/8)};
 }
 function crearPartida(n,L=crearNivel(n)){
   return{L,t:0,p:{x:0,y:0,z:5},v:{x:0,y:0,z:0},cara:L.islas[0].h,suelo:true,isla:0,coy:0,buf:0,bufL:0,saltoAnt:false,lianaAnt:false,
@@ -185,6 +194,10 @@ function soltar(S){
 function paso(S,I,dt){
   if(S.estado!=='juega')return;
   const L=S.L,p=S.p,v=S.v,canto=S.tipo==='canto';S.t+=dt;
+  for(const o of L.plats){
+    if(o.per){const f=(S.t/o.per+o.f)%1;o.on=f<.68;o.av=f>.52&&f<.68}
+    if(o.amp){const k=Math.sin(S.t*o.w+o.f)*o.amp;o.x=o.bx+o.ux*k;o.z=o.bz+o.uz*k}}
+  if(S.plat&&S.suelo){const o=S.plat;p.x+=o.x-S.plx;p.y+=o.y-S.ply;p.z+=o.z-S.plz} // la plataforma te lleva
   S.inv=Math.max(0,S.inv-dt);S.ultT-=dt;if(S.ultT<0)S.ultimo=null;
   for(const f of L.faroles)if(f.amp){const s=Math.sin(S.t*.8+f.f)*f.amp;f.x=f.bx+f.lx*s;f.z=f.bz+f.lz*s}
   for(const b of L.islas)if(b.fragil){
@@ -235,6 +248,9 @@ function paso(S,I,dt){
     const x=b.bx-b.ax,z=b.bz-b.az,l2=x*x+z*z,q=((p.x-b.ax)*x+(p.z-b.az)*z)/l2;if(q<0||q>1)continue;
     const top=b.ay+(b.by-b.ay)*q,lat=Math.abs((p.x-b.ax)*z-(p.z-b.az)*x)/Math.sqrt(l2);if(lat>2.6)continue;
     if(p.y<=top+(antes?.12:0)&&y0>=top-.7&&v.y<=0){p.y=top;v.y=0;S.suelo=true;enP=true;S.combo=0}}
+  S.plat=null;
+  for(const o of L.plats)if(o.on&&(p.x-o.x)**2+(p.z-o.z)**2<o.r*o.r&&p.y<=o.y+(antes?.12:0)&&y0>=o.y-.7&&v.y<=0){
+    p.y=o.y;v.y=0;S.suelo=true;enP=true;S.combo=0;S.plat=o;S.plx=o.x;S.ply=o.y;S.plz=o.z;if(!antes&&vy<-6)S.ev.push({t:'cae',f:vy})}
   for(let i=0;i<L.islas.length;i++){
     const b=L.islas[i],top=b.y-b.caida,x=p.x-b.x,z=p.z-b.z,d=Math.hypot(x,z);
     if(d<b.r&&p.y<=top+(antes?.12:0)&&y0>=top-.7&&v.y<=0){
@@ -260,6 +276,9 @@ function paso(S,I,dt){
       else if(S.inv<=0){const d=Math.hypot(x,z)||1;v.x=x/d*12;v.z=z/d*12;v.y=9;S.suelo=false;perderVida(S,false);if(S.estado!=='juega')return}
     }
   }
+  for(const o of L.aspas)if(!o.ok&&S.inv<=0&&!S.quieto){ // tronco giratorio: se salta
+    const a=S.t*o.w+o.f,ux=Math.cos(a),uz=Math.sin(a),x=p.x-o.x,z=p.z-o.z,l=x*ux+z*uz,q=x*uz-z*ux,h=p.y-o.y;
+    if(h>-.3&&h<1&&Math.abs(l)<o.R&&Math.abs(l)>.9&&Math.abs(q)<.85){const k=l>0?1:-1;v.x=-uz*k*9;v.z=ux*k*9;v.y=8;S.suelo=false;perderVida(S,false);if(S.estado!=='juega')return}}
   let piso=1e9;for(const b of L.islas)if(Math.hypot(b.x-p.x,b.z-p.z)<90)piso=Math.min(piso,b.y);
   if(p.y<(piso>1e8?0:piso)+CFG.abismo){perderVida(S,true);return}
   for(let i=0;i<L.islas.length-1;i++){ // progreso proyectado sobre el camino
@@ -270,29 +289,29 @@ function paso(S,I,dt){
 
 /* ---------- Historia para dos: Brote (liana y planeo) y Canto (peso y golpe) ---------- */
 const DUOS=[
- {nombre:'La isla que se fue',salas:['puente','placas','tambor','relevo','balancin','tambor'],
+ {nombre:'La isla que se fue',salas:['puente','ritmo','tambor','bola','balancin','latido','relevo'],
   intro:'Brote es una semilla que no sabe quedarse quieta. Canto es una piedra que no se movió en mil años. Anoche se cortó la última raíz que ataba las islas, y cada una empezó a irse por su lado. Tres Flores Ancla pueden volver a unirlas, pero solo despiertan si oyen dos voces distintas a la vez.',
-  dichos:[['Canto','Yo no salto abismos. Yo SOY el piso.'],['Brote','Dos losas, dos nosotros. ¿Casualidad?'],['Canto','¿Un tambor? Por fin algo pensado para mí.'],['Brote','Vos sostenés, yo cruzo. Después al revés. Confiá.'],['Canto','Subite a la hoja. No va a doler. Creo.'],['Brote','Reconocelo: te estás divirtiendo.']],
+  dichos:[['Canto','Yo no salto abismos. Yo SOY el piso.'],['Brote','¡Losas que cantan! Una vos, una yo.'],['Canto','¿Un tambor? Por fin algo pensado para mí.'],['Canto','Esa bola y yo nos entendemos.'],['Canto','Subite a la hoja. No va a doler. Creo.'],['Brote','Estas hojas respiran. Seguiles el ritmo.'],['Brote','Vos sostenés, yo cruzo. Después al revés. Confiá.']],
   final:'La primera flor abrió y dos islas volvieron a tocarse. Canto dice que fue suerte. Brote ya está mirando la siguiente.'},
- {nombre:'El cañón que respira',salas:['tambor','viento','balancin','relevo','puente','viento','placas','balancin'],
+ {nombre:'El cañón que respira',salas:['viento','aspa','balsa','tambor','ritmo','balancin','bola','latido'],
   intro:'Detrás de la primera flor sopla un cañón enorme. El viento le habla a Brote de lugares lejanos, y a Canto le dice que pesa demasiado para seguir. Los dos hacen como que no escucharon nada.',
-  dichos:[['Brote','¡Dale, golpeá, que me vuelo!'],['Canto','Si piso acá, el cañón respira. Qué raro suena eso.'],['Brote','Más alto que la última vez, por favor.'],['Canto','No te apures. El puente soy yo.'],['Brote','El viento dice que vaya solo. Le dije que no.'],['Canto','Sin mi peso no hay viento. Pesar no está tan mal.'],['Brote','A la vez. Uno, dos...'],['Canto','Volá alto. Yo me quedo hasta que llegues.']],
+  dichos:[['Canto','Si piso acá, el cañón respira. Qué raro suena eso.'],['Brote','¿Quién dejó un tronco dando vueltas?'],['Canto','Un barco. Yo floto igual que una piedra.'],['Brote','¡Dale, golpeá, que me vuelo!'],['Canto','Esta canción me suena de hace seiscientos años.'],['Brote','Más alto que la última vez, por favor.'],['Brote','Yo abro, vos empujás. Sin discutir.'],['Canto','Si la hoja se va, yo me voy con ella. Para abajo.']],
   final:'La segunda flor abrió. Por primera vez, Canto preguntó qué hay más adelante. Brote, por primera vez, esperó.'},
- {nombre:'La última raíz',salas:['relevo','viento','tambor','balancin','placas','puente','viento','balancin','tambor'],
+ {nombre:'La última raíz',salas:['latido','balsa','relevo','bola','viento','aspa','balancin','ritmo','tambor'],
   intro:'Cayó la noche y las islas casi no se ven entre sí. Queda una sola flor, la más vieja. Si no despierta antes del amanecer, Brote se irá con el viento y Canto se quedará solo en su isla. Ahora ninguno de los dos quiere eso.',
-  dichos:[['Canto','De noche también sostengo. No mires abajo.'],['Brote','¿Tenés miedo? Yo un poco.'],['Canto','Entonces hago más ruido. ¡Pum!'],['Brote','Desde arriba te voy a hacer señas.'],['Canto','Mil años quieto, y mirá dónde estoy.'],['Brote','Te armo el mejor puente de todos.'],['Canto','Soplá, cañón, que va mi amigo.'],['Brote','Falta poco. Cuando lleguemos, juntos.'],['Canto','La última. Vos la melodía, yo el ritmo.']],
+  dichos:[['Brote','¿Tenés miedo? Yo un poco.'],['Canto','Rocas en el camino. Las conozco, son primos lejanos.'],['Canto','De noche también sostengo. No mires abajo.'],['Canto','Mil años quieto, y mirá dónde estoy.'],['Canto','Soplá, cañón, que va mi amigo.'],['Brote','Saltá conmigo. Uno, dos...'],['Brote','Desde arriba te voy a hacer señas.'],['Brote','Esta la hicimos entre los dos, ¿te diste cuenta?'],['Canto','La última. Vos la melodía, yo el ritmo.']],
   final:'La flor más vieja abrió y las raíces cruzaron el cielo. Las islas volvieron a ser un bosque. Brote echó una raíz chiquita, justo al lado de Canto. Y Canto, por si acaso, se corrió un poquito para hacerle lugar.'}
 ];
 function crearNivelDuo(n){
-  const C=NIVELES[n],Q=DUOS[n],r=azar(C.semilla+77),islas=[{x:0,y:0,z:0,r:12,h:0}],faroles=[],polen=[],corr=[],bichos=[],puentes=[],placas=[],tambores=[],flores=[],balancines=[],salas=[];
+  const C=NIVELES[n],Q=DUOS[n],r=azar(C.semilla+77),islas=[{x:0,y:0,z:0,r:12,h:0}],faroles=[],polen=[],corr=[],bichos=[],plats=[],aspas=[],pads=[],bolas=[],balsas=[],puentes=[],placas=[],tambores=[],flores=[],balancines=[],salas=[];
   let h=0,largo=0;
   Q.salas.forEach((tipo,k)=>{
-    const a=islas[k],fin=k===Q.salas.length-1,rad=fin?15:12;h=lim(h+(r()-.5)*1.2,-1,1);a.h=h;
-    const dx=Math.sin(h),dz=-Math.cos(h),G={puente:38,tambor:38,placas:26,relevo:28,balancin:19,viento:34}[tipo]+r()*3,dy=tipo==='balancin'?9:tipo==='viento'?7:(r()-.5)*4,D=a.r+G+rad;
+    const a=islas[k],fin=k===Q.salas.length-1,rad=fin?18:12;h=lim(h+(r()-.5)*1.2,-1,1);a.h=h;
+    const dx=Math.sin(h),dz=-Math.cos(h),G={puente:38,tambor:38,placas:26,relevo:28,balancin:19,viento:34,ritmo:24,bola:26,balsa:46,latido:33,aspa:26}[tipo]+r()*3,dy=tipo==='balancin'?9:tipo==='viento'?7:(r()-.5)*4,D=a.r+G+rad;
     const b={x:a.x+dx*D,y:a.y+dy,z:a.z+dz*D,r:rad,h,caida:0,t:0};islas.push(b);largo+=D;b.s=largo;
     const en=(q,f,l)=>({x:q.x+dx*f*q.r-dz*l*q.r,y:q.y,z:q.z+dz*f*q.r+dx*l*q.r});
     const P={ax:a.x+dx*(a.r-1),ay:a.y,az:a.z+dz*(a.r-1),bx:b.x-dx*(b.r-1),by:b.y,bz:b.z-dz*(b.r-1),k:0,on:false,mientras:tipo==='relevo'};puentes.push(P);
-    const s={tipo,i:k,puente:P,placas:[],faroles:[],corr:[]};salas.push(s);
+    const s={tipo,i:k,puente:P,placas:[],faroles:[],corr:[],plats:[]};salas.push(s);
     if(tipo==='puente'||tipo==='tambor')for(let j=0;j<2;j++){const f=(j+.5)/2,d=a.r+G*f,x=a.x+dx*d,z=a.z+dz*d,y=a.y+dy*f+13.5;
       const o={x,y,z,bx:x,by:y,bz:z,lx:-dz,lz:dx,amp:0,f:r()*6,dorm:tipo==='tambor'};faroles.push(o);s.faroles.push(o);
       for(let q=-2;q<=2;q++)polen.push({x:x+dx*q*3,y:y-11.5+q*q*.75,z:z+dz*q*3})}
@@ -302,11 +321,18 @@ function crearNivelDuo(n){
     if(tipo==='relevo'){placa(en(a,.35,.5));placa(en(b,-.4,.4))}
     if(tipo==='viento'){placa(en(a,.1,.5));for(const f of[.25,.68]){const d=a.r+G*f,c={x:a.x+dx*d,z:a.z+dz*d,y0:a.y-22,y1:a.y+15,r:5.5,off:true};corr.push(c);s.corr.push(c);for(let q=0;q<4;q++)polen.push({x:c.x,y:a.y+2+q*3,z:c.z})}}
     if(tipo==='balancin'){s.hoja=en(a,.62,0);s.piedra=en(a,.12,0);balancines.push(s);for(let q=0;q<5;q++)polen.push({x:s.hoja.x+dx*q*2.5,y:a.y+5+q*2.2,z:s.hoja.z+dz*q*2.5})}
-    if(tipo!=='placas'&&tipo!=='relevo'){s.flor=en(b,-.45,0);flores.push(s.flor)}
-    if(!fin&&k%2===1)bichos.push({cx:b.x-dz*b.r*.62,cy:b.y+.9,cz:b.z+dx*b.r*.62,rad:2.2,f:r()*6,v:.8});
+    if(tipo==='ritmo'){s.pads=[[.45,.45],[.45,-.45],[-.2,.55],[-.2,-.55]].map(q=>({...en(a,q[0],q[1]),luz:0}));pads.push(...s.pads);s.n=0;s.enf=0;s.sec=[];let u=-1;
+      for(let j=0;j<6;j++){let q;do q=r()*4|0;while(q===u);u=q;s.sec.push({q,quien:(j+(k&1))%2})}}
+    if(tipo==='bola'){placa(en(a,.25,.62));s.bola={...en(a,-.15,.1),vx:0,vz:0,isla:a,giro:0};s.hoyo=en(a,.3,-.5);bolas.push(s)}
+    if(tipo==='latido')for(const o of hojas(a,G,dx,dz,dy,'latido')){plats.push(o);s.plats.push(o);polen.push({x:o.x,y:o.y+1.6,z:o.z},{x:o.x,y:o.y+3.2,z:o.z})}
+    if(tipo==='aspa'){placa(en(a,0,.58));placa(en(a,0,-.58));s.aspa={x:a.x,y:a.y,z:a.z,R:a.r*.85,w:1.05,f:r()*3};s.carga=0;aspas.push(s.aspa)}
+    if(tipo==='balsa'){const e=2.7,o={x:a.x+dx*(a.r+e),y:a.y,z:a.z+dz*(a.r+e),r:3.5,on:true,balsa:1};s.nave=o;s.k=0;s.ruta={ax:o.x,ay:a.y,az:o.z,bx:b.x-dx*(b.r+e),by:b.y,bz:b.z-dz*(b.r+e),l:G-2*e};s.rocas=[.36,.7].map(f=>({f,x:o.x+dx*(s.ruta.l*f+5),y:a.y+dy*f,z:o.z+dz*(s.ruta.l*f+5)}));plats.push(o);balsas.push(s);
+      for(let q=1;q<8;q++)polen.push({x:o.x+dx*s.ruta.l*q/8,y:a.y+dy*q/8+3,z:o.z+dz*s.ruta.l*q/8})}
+    if(!['placas','relevo','ritmo','bola','aspa','balsa'].includes(tipo)){s.flor=en(b,-.45,0);flores.push(s.flor)}
+    if(!fin&&k%2===1&&!['aspa','bola','ritmo'].includes(Q.salas[k+1]))bichos.push({cx:b.x-dz*b.r*.62,cy:b.y+.9,cz:b.z+dx*b.r*.62,rad:2.2,f:r()*6,v:.8});
   });
-  islas[0].s=0;const u=islas[islas.length-1];
-  return{n,C,duo:true,Q,islas,faroles,polen,campanas:[],setas:[],corr,bichos,puentes,placas,tambores,flores,balancines,salas,meta:{x:u.x,y:u.y,z:u.z},largo,par:0};
+  islas[0].s=0;const u=islas[islas.length-1],ux=Math.sin(u.h),uz=-Math.cos(u.h),jefe={x:u.x,y:u.y,z:u.z,cx:u.x,cz:u.z,R:u.r-3,est:'duerme',t:0,vida:3,a:u.h+Math.PI,dx:0,dz:0};
+  return{n,C,duo:true,Q,islas,faroles,polen,campanas:[],setas:[],corr,bichos,puentes,placas,tambores,flores,balancines,plats,aspas,pads,bolas,balsas,jefe,salas,meta:{x:u.x+ux*u.r*.68,y:u.y,z:u.z+uz*u.r*.68},largo,par:0};
 }
 function crearDuo(n){
   const L=crearNivelDuo(n),js=[crearPartida(n,L),crearPartida(n,L)];
@@ -317,6 +343,48 @@ function lanzar(S,b){ // parábola calculada para caer unos metros dentro de la 
   const p=S.p,g=CFG.gravedad,vy=30,x=b.x-p.x,z=b.z-p.z,d=Math.hypot(x,z)||1,sube=b.y-p.y,t=(vy+Math.sqrt(Math.max(0,vy*vy-2*g*sube)))/g,h=Math.max(0,d-b.r+5.5)/t;
   S.v.x=x/d*h;S.v.z=z/d*h;S.v.y=vy;S.lanz=t;S.cara=Math.atan2(x,-z);
 }
+function golpear(S,x,z,f=13){if(S.inv>0||S.quieto)return;const a=S.p.x-x,b=S.p.z-z,d=Math.hypot(a,b)||1;S.v.x=a/d*f;S.v.z=b/d*f;S.v.y=9;S.suelo=false;perderVida(S,false)}
+function pasoJefe(D,dt){ // embiste -> se cansa -> Canto lo da vuelta -> Brote le salta en la panza (3 veces)
+  const L=D.L,J=L.jefe,[B,C]=D.js,u=L.islas.length-1;if(J.ko)return;
+  if(J.est==='duerme'){if(D.js.every(S=>S.isla===u&&S.suelo)){J.est='pasea';J.t=0;D.ev.push({t:'jefe',x:J.x,y:J.y,z:J.z})}return}
+  J.t+=dt;const furia=3-J.vida,vs=D.js.filter(S=>!S.quieto&&S.isla===u),dist=S=>Math.hypot(S.p.x-J.x,S.p.z-J.z);
+  const o=vs.sort((a,b)=>dist(a)-dist(b))[0],mover=v=>{J.x+=J.dx*v*dt;J.z+=J.dz*v*dt;const x=J.x-J.cx,z=J.z-J.cz,d=Math.hypot(x,z);if(d>J.R){J.x=J.cx+x/d*J.R;J.z=J.cz+z/d*J.R;return true}return false};
+  const pasar=e=>{J.est=e;J.t=0;D.ev.push({t:'jefe_'+e,x:J.x,y:J.y+1,z:J.z})};
+  if(o&&(J.est==='pasea'||J.est==='avisa'&&J.t<.5)){const x=o.p.x-J.x,z=o.p.z-J.z,d=Math.hypot(x,z)||1;J.dx=x/d;J.dz=z/d;J.a=Math.atan2(x,-z)}
+  if(J.est==='pasea'){if(o)mover(4+furia);if(J.t>2.2-furia*.3)pasar('avisa')}
+  else if(J.est==='avisa'){if(J.t>.95)pasar('embiste')}
+  else if(J.est==='embiste'){if(mover(17+furia*2)||J.t>1.1)pasar('cansado')}
+  else if(J.est==='cansado'){if(J.t>3)pasar('pasea')}
+  else if(J.est==='panza'&&J.t>(D.js.some(S=>S.quieto)?9:5.5))pasar('pasea');
+  if(C.pum&&(J.est==='cansado'||J.est==='avisa')&&dist(C)<6)pasar('panza');
+  if(J.est==='panza'&&dist(B)<2.9&&B.v.y<0&&B.p.y>J.y+.5&&B.p.y<J.y+2.4){J.vida--;B.v.y=17;B.suelo=false;B.puntos+=300;if(J.vida<=0){J.ko=1;D.ev.push({t:'jefe_ko',x:J.x,y:J.y+1,z:J.z})}else{pasar('pasea');D.ev.push({t:'jefe_golpe',x:J.x,y:J.y+1.5,z:J.z})}}
+  else if(J.est==='pasea'||J.est==='embiste')for(const S of D.js)if(dist(S)<2.5&&S.p.y<J.y+1.9)golpear(S,J.x,J.z,J.est==='embiste'?16:11);
+}
+function pasoSalas(D,s,dt){
+  const [B,C]=D.js,P=s.puente,en=(S,o,q)=>S.suelo&&(S.p.x-o.x)**2+(S.p.z-o.z)**2<q*q&&Math.abs(S.p.y-o.y)<1;
+  if(s.tipo==='ritmo'&&!P.on){
+    s.enf-=dt;const q=s.sec[s.n],o=s.pads[q.q],bien=D.js[q.quien],mal=D.js[1-q.quien];s.pads.forEach((a,i)=>a.luz=i===q.q?q.quien+1:0);
+    if(en(bien,o,1.9)&&s.enf<=0){s.n++;s.enf=.25;D.ev.push({t:'nota',n:s.n,x:o.x,y:o.y,z:o.z});if(s.n===s.sec.length){P.on=true;s.pads.forEach(a=>a.luz=3)}}
+    else if(en(mal,o,1.9)&&s.enf<=0&&s.n>0){s.n--;s.enf=1.2;D.ev.push({t:'error',x:o.x,y:o.y,z:o.z})}
+  }
+  if(s.bola&&!s.bola.ok){
+    const o=s.bola,i=o.isla,x=o.x-C.p.x,z=o.z-C.p.z,d=Math.hypot(x,z)||.01;
+    if(d<2.3&&Math.abs(C.p.y-i.y)<1.6){const nx=x/d,nz=z/d,vr=Math.max(3,(C.v.x*nx+C.v.z*nz)*1.12),va=o.vx*nx+o.vz*nz;if(va<vr){o.vx+=nx*(vr-va);o.vz+=nz*(vr-va)}}
+    const f=Math.exp(-1.3*dt);o.vx*=f;o.vz*=f;const ex=o.x-i.x,ez=o.z-i.z,e=Math.hypot(ex,ez),lm=i.r-2.6;
+    if(e>lm){const nx=ex/e,nz=ez/e,vr=o.vx*nx+o.vz*nz;if(vr>-3){o.vx-=nx*(vr+3.5);o.vz-=nz*(vr+3.5)}}
+    o.x+=o.vx*dt;o.z+=o.vz*dt;o.giro+=Math.hypot(o.vx,o.vz)*dt/1.4;s.abierto=s.placas[0].on;
+    if(s.abierto&&(o.x-s.hoyo.x)**2+(o.z-s.hoyo.z)**2<4){o.ok=1;o.x=s.hoyo.x;o.z=s.hoyo.z;P.on=true;D.ev.push({t:'hoyo',x:o.x,y:o.y,z:o.z})}
+  }
+  if(s.aspa&&!s.aspa.ok&&s.placas.every(o=>o.on)){const a=s.carga|0;s.carga+=dt;if((s.carga|0)>a)D.ev.push({t:'nota',n:a+1,x:s.aspa.x,y:s.aspa.y+2,z:s.aspa.z});if(s.carga>=5){s.aspa.ok=1;P.on=true}}
+  if(s.nave){
+    const o=s.nave,R=s.ruta,faltan=D.js.filter(S=>S.isla<=s.i),abordo=faltan.length>0&&faltan.every(S=>S.plat===o),nadie=D.js.every(S=>S.plat!==o),roca=s.rocas.find(q=>!q.ok);
+    let v=0;if(abordo&&s.k<1)v=8;else if(nadie&&faltan.length&&s.k>0&&!P.on)v=-12;
+    let k=lim(s.k+v*dt/R.l,0,1);if(roca&&v>0&&k>roca.f)k=roca.f;s.k=k;s.frena=!!(roca&&k>=roca.f-.001);
+    o.x=R.ax+(R.bx-R.ax)*k;o.y=R.ay+(R.by-R.ay)*k;o.z=R.az+(R.bz-R.az)*k;
+    if(C.pum&&s.frena&&C.plat===o){roca.ok=1;D.ev.push({t:'roca',x:roca.x,y:roca.y+1,z:roca.z})}
+    if(k>=1)P.on=true;
+  }
+}
 function pasoDuo(D,IB,IC,dt){
   if(D.estado!=='juega')return;
   const L=D.L,[B,C]=D.js,cerca=(S,o,q)=>(S.p.x-o.x)**2+(S.p.z-o.z)**2<q*q&&Math.abs(S.p.y-o.y)<2.5;
@@ -325,6 +393,7 @@ function pasoDuo(D,IB,IC,dt){
   for(const s of L.salas){
     const P=s.puente,antes=P.on;
     if(s.flor&&!s.flor.ok&&D.js.some(S=>cerca(S,s.flor,2.4))){s.flor.ok=1;P.on=true}
+    pasoSalas(D,s,dt);
     if(s.tipo==='placas'&&s.placas.every(o=>o.on))P.on=true;
     if(s.tipo==='relevo')P.on=s.placas.some(o=>o.on);
     if(s.tipo==='viento')for(const c of s.corr)c.off=!s.placas[0].on;
@@ -335,8 +404,9 @@ function pasoDuo(D,IB,IC,dt){
       if(s.piedra&&cerca(C,s.piedra,2.6)){s.golpe=1;if(B.suelo&&cerca(B,s.hoja,2.7)){lanzar(B,L.islas[s.i+1]);B.suelo=false;B.coy=0;B.ultT=2;B.ev.push({t:'seta',x:B.p.x,y:B.p.y,z:B.p.z})}}
     }
   }
+  pasoJefe(D,dt);
   if(C.pum){for(const b of L.bichos)if(!b.ko&&(b.x-C.p.x)**2+(b.z-C.p.z)**2<20&&Math.abs(b.y-C.p.y)<3){b.ko=1;C.puntos+=150;D.ev.push({t:'pisa',x:b.x,y:b.y,z:b.z})}C.pum=0}
-  const g=L.meta;if(D.js.every(S=>S.suelo&&(S.p.x-g.x)**2+(S.p.z-g.z)**2<64&&Math.abs(S.p.y-g.y)<3)){D.estado='gano';B.estado=C.estado='gano';B.avance=C.avance=1;B.ev.push({t:'gano',x:g.x,y:g.y+5,z:g.z})}
+  const g=L.meta;if(L.jefe.ko&&D.js.every(S=>S.suelo&&(S.p.x-g.x)**2+(S.p.z-g.z)**2<49&&Math.abs(S.p.y-g.y)<3)){D.estado='gano';B.estado=C.estado='gano';B.avance=C.avance=1;B.ev.push({t:'gano',x:g.x,y:g.y+5,z:g.z})}
 }
 /*SIM-FIN*/
 </script>
@@ -452,6 +522,54 @@ function instancias(g,m,lista,som){const o=new T.InstancedMesh(g,m,Math.max(1,li
 // Decorado: se guarda entero, pero a la placa solo va lo de las islas cercanas (-1 a +adelante)
 function decorado(g,m,lista,som,adelante,extra){const o=instancias(g,m,lista,som),ini=[];for(let i=0;i<=S.L.islas.length;i++){const k=lista.findIndex(q=>q.i>=i);ini.push(k<0?lista.length:k)}
   W.deco.push({o,ini,ad:adelante,extra,m:o.instanceMatrix.array.slice(),c:o.instanceColor&&o.instanceColor.array.slice()});W.g.add(o)}
+const tinteN=()=>new T.MeshLambertMaterial({vertexColors:true});
+function piezas(L,g,C){
+  const cil10=new T.CylinderGeometry(1,.8,1,10),hoja=unir([P(cil10,'#ffffff',0,-.14,0,1,.28,1),P(cil,'#2a7f63',0,.02,0,.03,1.7,.03,0,0,1.57),P(con,'#2a7f63',0,-.6,0,.16,.9,.16,3.14)]);
+  const nave=unir([...[-2,-1,0,1,2].map(i=>P(cil,i%2?'#a06a4a':'#b98258',i*1.25,-.2,0,.62,2*Math.sqrt(12-i*i*1.5),.4,1.57)),P(cil,'#7a5145',0,2.6,0,.14,5.2,.14),P(con,C.copa[0],0,3.6,.05,1.7,3,.12),P(ico,'#ffd766',0,5.4,0,.3)]);
+  W.plats=L.plats.map(o=>{const m=malla(o.balsa?nave:hoja,o.balsa?mat:tinteN());if(!o.balsa)m.scale.set(o.r,1,o.r);else{const a=L.balsas.find(s=>s.nave===o);m.rotation.y=-L.islas[a.i].h}g.add(m);return m});
+  W.aspas=L.aspas.map(o=>{const m=malla(unir([P(cil,'#8a5a44',0,.6,0,.42,o.R*2,.42,0,0,1.57),...Array.from({length:8},(_,i)=>P(con,'#e8557f',(i-3.5)*o.R*.26,1.05,0,.2,.6,.2)),P(cil10,'#6b4638',0,.55,0,.95,1.1,.95),P(media,C.copa[1],0,1.1,0,1.1,.5,1.1)]));m.position.set(o.x,o.y,o.z);g.add(m);return m});
+  if(!L.duo)return;
+  const pad=unir([P(new T.CylinderGeometry(1,1.08,1,8),'#ffffff',0,.1,0,1.9,.22,1.9),P(oct,'#fff6df',0,.24,0,.55,.1,.55)]);
+  W.pads=L.pads.map(q=>{const m=malla(pad,tinteN());m.position.set(q.x,q.y,q.z);g.add(m);return m});
+  // sobre la losa encendida flota el símbolo de quien debe pisarla: hoja o piedra
+  W.quien=[malla(unir([P(esf,'#7ff0b0',0,.5,0,.28,.8,.1,0,0,.4),P(esf,'#43c98a',.5,.35,0,.28,.7,.1,0,0,-.7)]),matLuz,false),malla(P(ico,'#c3d3ee',0,.5,0,.65,.55,.6),matLuz,false)];W.quien.forEach(o=>{o.visible=false;g.add(o)});
+  W.bolas=L.bolas.map(s=>{const b=malla(unir([P(ico,'#f0b95a',0,0,0,1.4),P(new T.TorusGeometry(1.38,.14,5,14),'#a8552f',0,0,0,1),P(new T.TorusGeometry(1.38,.14,5,14),'#a8552f',0,0,0,1,1,1,0,1.57)])),h=malla(unir([P(new T.CylinderGeometry(1,1,1,16),'#23313a',0,.03,0,1.8,.05,1.8),P(new T.TorusGeometry(1.9,.2,5,18),'#f0b95a',0,.08,0,1,1,1,1.57)])),t=malla(P(new T.CylinderGeometry(1,1,1,10),'#8a5a44',0,.14,0,1.75,.14,1.75));
+    h.position.set(s.hoyo.x,s.hoyo.y,s.hoyo.z);t.position.copy(h.position);g.add(b,h,t);return{b,h,t}});
+  const rg=unir([P(ico,'#5a4a78',0,.8,0,2.3,2.1,2.1),P(con,'#e8557f',0,3,0,.4,1.2,.4),P(con,'#e8557f',1.9,1.5,0,.4,1.2,.4,0,0,-1.2),P(con,'#e8557f',-1.9,1.5,0,.4,1.2,.4,0,0,1.2)]);
+  W.rocas=L.balsas.flatMap(s=>s.rocas.map(q=>{const m=malla(rg);m.position.set(q.x,q.y,q.z);g.add(m);return{m,q}}));
+  // Don Cascarón
+  const J=new T.Group(),c=new T.Group(),k1=C.copa[0],k2='#3a2450';
+  c.add(malla(unir([P(esf,k2,0,1.1,0,2.1,1,2.4,0,0,0,1),P(media,k1,0,1.2,.2,2.3,1.7,2.5,0,0,0,1),P(cil,k2,0,2.2,.2,.08,.9,4.4,0,0,0),P(ico,'#fff0a0',-1.1,2.35,.5,.45,.2,.45),P(ico,'#fff0a0',1.1,2.35,.9,.5,.2,.5),P(ico,'#fff0a0',.9,2.5,-.6,.35,.2,.35),
+    P(esf,k2,0,1.1,-2.4,1.1,.9,.9,0,0,0,1),P(esf,'#fff',-.5,1.5,-3.05,.36),P(esf,'#fff',.5,1.5,-3.05,.36),P(esf,'#1a1024',-.45,1.48,-3.32,.17),P(esf,'#1a1024',.45,1.48,-3.32,.17),P(con,'#fbe7c6',-.75,2.1,-3.2,.22,1.6,.22,-.9,0,.4),P(con,'#fbe7c6',.75,2.1,-3.2,.22,1.6,.22,-.9,0,-.4),
+    P(esf,'#ffd9c2',0,.55,0,1.7,.6,1.9,0,0,0,1),...[-1,1].flatMap(e=>[-1.2,0,1.2].map(z=>P(cil,k2,e*2.2,.6,z,.17,1.4,.17,0,0,e*.7)))])));
+  J.add(c);J.c=c;g.add(J);W.jefe=J;
+}
+function moverPiezas(L,dt,t){
+  const s=1-Math.exp(-14*dt);
+  L.plats.forEach((o,i)=>{const m=W.plats[i];if(!lejosDe(m,o.x,o.z,140))return;m.position.set(o.x,o.y+(o.av?Math.sin(t*38)*.06:0),o.z);if(o.per){const e=m.scale.x+((o.on?o.r:.35)-m.scale.x)*s;m.scale.set(e,1,e);m.material.color.set(o.av?'#ff9a6b':'#7fe0a0')}else if(!o.balsa)m.material.color.set('#ffd257')});
+  L.aspas.forEach((o,i)=>{const m=W.aspas[i];if(!lejosDe(m,o.x,o.z,130))return;if(o.ok){m.scale.y+=(.12-m.scale.y)*s*.3}else m.rotation.y=-(S.t*o.w+o.f)});
+  if(!L.duo)return;
+  W.quien.forEach(o=>o.visible=false);
+  L.pads.forEach((q,i)=>{const m=W.pads[i];m.material.color.lerp(CO.set(q.luz===1?'#43e08f':q.luz===2?'#9db8ff':q.luz===3?'#ffd257':'#77808f'),s);if(!lejosDe(m,q.x,q.z,110))return;if(q.luz===1||q.luz===2){const o=W.quien[q.luz-1],d=Math.hypot(q.x-S.p.x,q.z-S.p.z);if(d<40||Math.hypot(q.x-duo.js[1].p.x,q.z-duo.js[1].p.z)<40){o.visible=true;o.position.set(q.x,q.y+2.6+Math.sin(t*5)*.2,q.z);o.rotation.y=t*2}}});
+  L.bolas.forEach((q,i)=>{const m=W.bolas[i],o=q.bola;if(!lejosDe(m.b,o.x,o.z,110)){m.h.visible=m.t.visible=false;return}m.h.visible=true;m.t.visible=!q.abierto&&!o.ok;m.b.position.set(o.x,o.y+(o.ok?.2:1.4),o.z);if(Math.hypot(o.vx,o.vz)>.3){m.b.rotation.order='YXZ';m.b.rotation.y=-Math.atan2(o.vx,-o.vz);m.b.rotation.x=-o.giro}});
+  for(const{m,q}of W.rocas){if(!lejosDe(m,q.x,q.z,130))continue;if(q.ok){m.scale.multiplyScalar(.85);if(m.scale.x<.03)m.visible=false}else m.rotation.y=t*.4}
+  const J=L.jefe,o=W.jefe;if(lejosDe(o,J.x,J.z,150)){const pz=J.est==='panza'||J.ko;o.position.set(J.x+(J.est==='avisa'?Math.sin(t*50)*.12:0),J.y,J.z);o.rotation.y+=giro(-J.a-o.rotation.y)*s;
+    o.c.rotation.z+=((pz?Math.PI:0)-o.c.rotation.z)*s*.6;o.c.position.y+=((pz?2.7:0)-o.c.position.y)*s*.6;const e=J.est==='cansado'?.12:.03;o.c.scale.set(1+Math.sin(t*6)*e*.5,J.est==='duerme'?.8:1+Math.sin(t*(J.est==='pasea'?14:6))*e,1);
+    if(J.ko){o.scale.multiplyScalar(Math.exp(-1.6*dt));if(o.scale.x<.05)o.visible=false}}
+}
+// Cada isla tiene su propio rincón, siempre en el borde para no tapar los desafíos
+function paisaje(L,g,C,r){
+  const arco=new T.TorusGeometry(1,.09,5,12,Math.PI);W.rinc=[];
+  L.islas.forEach((b,i)=>{if(b.fragil)return;const v=(i+L.n*2)%6,f=[],R=b.r,al=(k,q)=>[Math.sin(b.h+k)*R*q,-Math.cos(b.h+k)*R*q],c=C.copa;
+    if(v===0){for(const k of[2,2.45,2.9,-2.2,-2.7]){const[x,z]=al(k,.86),h=2+r()*3.4;f.push(P(cil,'#d9cfb8',x,h/2,z,.55,h,.55),P(cil,'#c2b698',x,.15,z,.85,.3,.85));if(h>3.4)f.push(P(cil,'#c2b698',x,h,z,.8,.3,.8))}}
+    else if(v===1){const[x,z]=al(2.45,.68);f.push(P(new T.CylinderGeometry(1,1,1,14),'#e9dcc0',x,.04,z,3.3,.1,3.3),P(new T.CylinderGeometry(1,1,1,14),'#59c3d8',x,.08,z,2.9,.1,2.9));for(let k=0;k<4;k++)f.push(P(cil,'#3fa56b',x+Math.cos(k*1.7)*1.7,.16,z+Math.sin(k*1.7)*1.7,.55,.05,.55),P(oct,c[0],x+Math.cos(k*1.7)*1.7,.35,z+Math.sin(k*1.7)*1.7,.22));
+      const[u,w]=al(2.45,1.03);f.push(P(new T.BoxGeometry(1,1,1),'#8fdcea',u,-6,w,2.2,12,.25,0,-b.h-2.45),P(new T.BoxGeometry(1,1,1),'#d5f5fa',u*1.015,-6,w*1.015,.7,12,.25,0,-b.h-2.45))}
+    else if(v===2){for(const[k,h]of[[2.1,5.5],[2.7,8],[-2.3,6.5]]){const[x,z]=al(k,.84);f.push(P(cil,'#fbe7c6',x,h/2,z,.5,h,.5),P(media,c[0],x,h-.4,z,2.9,1.6,2.9,0,0,0,1),P(ico,'#fff6df',x+1.2,h+.75,z,.4,.2,.4),P(ico,'#fff6df',x-.9,h+.85,z+.9,.35,.2,.35))}}
+    else if(v===3){for(const k of[1.9,2.3,2.8,-2,-2.5]){const[x,z]=al(k,.85),h=1.6+r()*2.6;f.push(P(oct,k>0?c[2]:c[1],x,h*.6,z,.7,h,.7,.15*k,0,.12*k))}}
+    else if(v===4){for(const q of[-.95,.95]){const x=Math.sin(b.h)*R*q,z=-Math.cos(b.h)*R*q;f.push(P(arco,'#7a5145',x,-.3,z,5.6,6.6,5.6,0,-b.h),P(arco,c[2],x,-.1,z,5.3,6.7,3,0,-b.h));for(let k=0;k<5;k++){const a=.5+k*.53;f.push(P(oct,c[k%3],x+Math.cos(a)*5.5*Math.cos(b.h),Math.sin(a)*6.6-.6,z+Math.cos(a)*5.5*Math.sin(b.h),.4,.6,.4))}}}
+    else{const[x,z]=al(2.5,.7);for(let k=0;k<3;k++)f.push(P(new T.CylinderGeometry(1,1.08,1,10),k%2?C.pasto:C.roca,x,.6+k*1.2,z,3.2-k*.9,1.25,3.2-k*.9));f.push(P(cil,'#7a5145',x,5.2,z,.3,4,.3),P(ico,c[1],x,7.6,z,2.1,1.7,2.1),P(ico,c[0],x+1.3,6.7,z,1.2))}
+    const m=malla(unir(f));m.position.set(b.x,b.y,b.z);g.add(m);W.rinc.push({m,b})});
+}
 function mecanismos(L,g,C){
   const pon=(o,q)=>{o.position.set(q.x,q.y,q.z);g.add(o);return o},tinte=()=>new T.MeshLambertMaterial({vertexColors:true});
   const hoja3=new T.CylinderGeometry(1,1,1,3,1,true),tabla=unir([P(cil,'#58b67a',0,-.08,0,2.75,.16,.72),P(hoja3,'#2a7f63',0,.02,0,.08,5,.08,0,0,1.57)]);
@@ -523,7 +641,7 @@ function construir(L){
   W.bichos=L.bichos.map(b=>{const o=new T.Group();o.add(malla(bg));if(b.vuela){o.al=malla(ag);o.al.position.y=.75;o.add(o.al)}g.add(o);return o});
   const cm=new T.MeshBasicMaterial({color:'#fff',transparent:true,opacity:.13,depthWrite:false,side:T.DoubleSide});
   W.corr=[];for(const c of L.corr){const o=malla(new T.CylinderGeometry(c.r,c.r*.7,c.y1-c.y0,18,1,true),cm,false);o.position.set(c.x,(c.y0+c.y1)/2,c.z);g.add(o);W.corr.push(o)}
-  if(L.duo)mecanismos(L,g,C);
+  if(L.duo)mecanismos(L,g,C);piezas(L,g,C);paisaje(L,g,C,r);
   // Gran Flor: capullo cerrado que se abre al llegar
   const F=new T.Group();F.position.set(L.meta.x,L.meta.y,L.meta.z);F.add(malla(unir([P(cil,'#2a7f63',0,2.6,0,.4,5.2,.4),P(esf,'#35ad8a',1.6,1.2,0,1.8,.1,.7,0,0,.4),P(esf,'#35ad8a',-1.6,1.6,0,1.8,.1,.7,0,0,-.4)])),malla(P(ico,'#ffd766',0,5.5,0,1),matLuz,false));
   W.petalos=[];for(let i=0;i<9;i++){const a=new T.Group(),b=new T.Group();a.position.y=5.2;a.rotation.y=i*.698;b.add(malla(P(esf,i%2?col[0]:'#ffe9dc',0,2,0,.95,2.2,.16,0,0,0,1)));b.position.z=.6;a.add(b);F.add(a);W.petalos.push(b)}
@@ -597,9 +715,11 @@ function jugarDuo(n){audio();limpiar();duo=crearDuo(n);S=duo.js[0];foco=0;estado
 const repetir=()=>duo?jugarDuo(duo.L.n):jugar(S.L.n);
 let sala=-1;const AYUDA={
   puente:'Brote cruza con la liana y pisa la flor: crece un puente para Canto',tambor:'Canto golpea el tambor para despertar los faroles',placas:'Hay que pisar las dos losas a la vez',
+  ritmo:'Hoja: pisa Brote. Piedra: pisa Canto. Sigan la luz',bola:'Brote pisa la losa y abre el hoyo. Canto empuja la bola adentro',latido:'Las hojas aparecen y desaparecen. Naranja: está por irse',
+  aspa:'Quédense en las dos losas y salten el tronco cuando pase',balsa:'Suban los dos y la balsa navega. Canto rompe las rocas con su golpe',
   relevo:'El puente dura mientras alguien pise una losa. Crucen por turnos',balancin:'Brote se para en la hoja y Canto golpea la piedra',viento:'Canto pisa la losa y sopla el viento. Brote salta y planea'};
 function relato(){const q=Math.max(...duo.js.map(j=>j.isla));if(q>sala&&q<duo.L.salas.length&&avT<=0){sala=q;const d=duo.L.Q.dichos[q];decir(`${d[0]}: «${d[1]}»`,3.2);cola=AYUDA[duo.L.salas[q].tipo]}else if(cola&&avT<=0){decir(cola,5);cola=''}
-  else if(avT<=0&&duo.js.some(j=>j.isla===duo.L.salas.length&&j.suelo))decir('Los dos junto a la flor',1.5)}
+  else if(avT<=0&&duo.L.jefe.ko&&duo.js.some(j=>j.isla===duo.L.salas.length&&j.suelo))decir('Los dos junto a la flor',1.5)}
 let cola='';
 function jugar(n){audio();limpiar();const rehacer=!!duo||!S||S.L.n!==n||S.t>0;duo=null;foco=0;rotulo();cola='';S=crearPartida(n);if(rehacer)construir(S.L);estado='juega';ajustar();yaw=S.cara;pit=.3;manual=0;acum=0;camP.set(S.p.x-Math.sin(yaw)*11,S.p.y+6,S.p.z+Math.cos(yaw)*11);ver(null);avT=0;pista=0;hud(true);decir(NIVELES[n].nombre,2.5);if(document.activeElement)document.activeElement.blur()}
 function pausar(){estado='pausa';limpiar();ver('pausa')}
@@ -627,6 +747,17 @@ function pistas(){if(duo){relato();return}if(S.L.n||avT>0)return;const b=tac?['e
 let brillo=0;const destello=v=>{brillo=v};
 let tiembla=0,aplasta=0,congela=0,fin=0;
 function eventos(S){for(const e of S.ev)switch(e.t){
+  case'nota':tono(hz(PENTA[e.n%8]+7),.45,.16,'triangle');chispa(e.x,e.y+1,e.z,12,'#ffe9a0',4,2,.8);break;
+  case'error':tono(170,.3,.12,'square',120);decir('Esa le tocaba al otro: un paso atrás',1.6);break;
+  case'hoyo':[0,5,9,12].forEach((n,i)=>tono(hz(n),.4,.14,'triangle',undefined,AC?AC.currentTime+i*.07:0));chispa(e.x,e.y+1,e.z,30,'#ffd98a',7);break;
+  case'roca':soplo(.4,.3,220);tono(110,.3,.2,'square',50);tiembla=.5;chispa(e.x,e.y,e.z,40,'#c9a8ff',9,7,1);break;
+  case'jefe':tono(80,.9,.25,'sawtooth',55);tiembla=.6;decir('¡Don Cascarón se despertó de mal humor!',2.6);cola='Esquiven la embestida. Cuando se canse, Canto golpea cerca y Brote le salta en la panza';break;
+  case'jefe_avisa':tono(140,.5,.14,'sawtooth',220);break;
+  case'jefe_embiste':soplo(.6,.25,260);break;
+  case'jefe_cansado':decir('¡Está cansado! Canto, golpeá cerca',2);break;
+  case'jefe_panza':tono(300,.3,.18,'triangle',150);tiembla=.4;chispa(e.x,e.y,e.z,24,'#ffe9a0',7);decir('¡Panza arriba! Brote, saltale encima',2.4);break;
+  case'jefe_golpe':tono(220,.25,.22,'square',80);congela=.07;tiembla=.6;chispa(e.x,e.y,e.z,40,'#ff9478',10);decir(`¡Bien! Faltan ${duo.L.jefe.vida}`,1.6);break;
+  case'jefe_ko':[0,4,7,12,16].forEach((n,i)=>tono(hz(n+5),.6,.14,'triangle',undefined,AC?AC.currentTime+i*.1:0));tiembla=.8;chispa(e.x,e.y,e.z,90,'#ffd98a',12,4,1.6);decir('Don Cascarón se va rodando. ¡Los dos a la flor!',3.5);cola='';break;
   case'toma':tono(180,.12,.1,'sine',300);elA=-.3;break;
   case'pum':tono(95,.35,.3,'sine',38);soplo(.25,.25,150);tiembla=.35;elA=.45;chispa(e.x,e.y+.2,e.z,20,'#e8d2b0',8,9,.6);break;
   case'placa':tono(260,.12,.14,'square',330);break;
@@ -653,6 +784,7 @@ let elA=0;const V2={yaw:0,pit:.3,manual:0,camP:V(0,6,14),mirar:V(0,1,0)},camP=V(
 const giro=a=>Math.atan2(Math.sin(a),Math.cos(a));
 function entre(S){const q=S.prev,P=S.p,k=!q||estado!=='juega'||S.estado!=='juega'||congela>0||Math.abs(P.x-q.x)+Math.abs(P.y-q.y)+Math.abs(P.z-q.z)>3?1:acum/DT;return k===1?P:{x:q.x+(P.x-q.x)*k,y:q.y+(P.y-q.y)*k,z:q.z+(P.z-q.z)*k}}
 function altura(L,p){let y=null;for(const b of L.islas){const h=b.y-b.caida;if((p.x-b.x)**2+(p.z-b.z)**2<b.r*b.r&&h<=p.y+.3&&(y===null||h>y))y=h}
+  for(const o of L.plats)if(o.on&&(p.x-o.x)**2+(p.z-o.z)**2<o.r*o.r&&o.y<=p.y+.3&&(y===null||o.y>y))y=o.y;
   if(L.duo)for(const b of L.puentes)if(b.k>.9){const x=b.bx-b.ax,z=b.bz-b.az,l=x*x+z*z,q=((p.x-b.ax)*x+(p.z-b.az)*z)/l;if(q<0||q>1||Math.abs((p.x-b.ax)*z-(p.z-b.az)*x)/Math.sqrt(l)>2.6)continue;const h=b.ay+(b.by-b.ay)*q;if(h<=p.y+.3&&(y===null||h>y))y=h}return y}
 function dibujarCanto(dt,t){const c=duo&&duo.js[1];el.visible=sombra2.visible=!!c;if(!c)return null;const p=entre(c),vh=Math.hypot(c.v.x,c.v.z),m=c.suelo?Math.min(1,vh/9):0,ph=t*13;
   el.position.set(p.x,p.y,p.z);el.visible=c.inv<=0||(t*12|0)%2===0;q1.setFromAxisAngle(ARR,-c.cara);el.quaternion.slerp(q1,1-Math.exp(-12*dt));elA*=Math.exp(-9*dt);elC.scale.set(1+elA*.6,1-elA,1+elA*.6);
@@ -676,7 +808,7 @@ function dibujar(dt,t){
   hojas.forEach((h,i)=>{const s=i?1:-1;h.rotation.z=s*(.75-ab*.75+Math.sin(t*(ab>.5?18:3)+i)*(.06+ab*.12)-Math.min(.5,vh*.01));h.scale.setScalar(1+ab*.75)});
   pies.forEach((f,i)=>f.rotation.x=S.suelo?Math.sin(ph+i*Math.PI)*c:.5+Math.sin(t*4+i*2)*.25);
   brazos.forEach((b,i)=>{b.rotation.z=(i?1:-1)*(S.farol?2.6:ab*1.6);b.rotation.x=Math.sin(ph+(1-i)*Math.PI)*c});cuerpo.position.y=Math.abs(Math.sin(ph))*c*.14;
-  const sy=altura(L,p),pc=dibujarCanto(dt,t);if(L.duo)moverMecanismos(L,dt,t);
+  const sy=altura(L,p),pc=dibujarCanto(dt,t);if(L.duo)moverMecanismos(L,dt,t);moverPiezas(L,dt,t);for(const q of W.rinc)lejosDe(q.m,q.b.x,q.b.z,170);
   sombra.visible=sy!==null;if(sy!==null){sombra.position.set(p.x,sy+.05,p.z);sombra.scale.setScalar(1+Math.min(1.2,(p.y-sy)*.06))}
   // Liana
   liana.visible=!!S.farol;if(S.farol){const f=S.farol;t1.set(0,1.2,0).applyQuaternion(yo.quaternion).add(yo.position);t2.set(f.x,f.y-.9,f.z);const d=t1.distanceTo(t2),fl=Math.max(0,S.largoL-d)*.35;
@@ -706,6 +838,7 @@ let ant=performance.now(),acum=0;const DT=1/120;
 function cuadro(ah){requestAnimationFrame(cuadro);const dt=lim((ah-ant)/1000,0,.1);if(estado!=='pausa')vigilar(ah-ant);ant=ah;if(estado==='pausa'){return}
   if(estado==='juega'){
     leer(dt);if(congela>0)congela-=dt;else{acum+=dt;while(acum>=DT){for(const q of duo?duo.js:[S]){const a=q.prev||(q.prev={});a.x=q.p.x;a.y=q.p.y;a.z=q.p.z}
+      if(duo)duo.js.forEach((q,i)=>q.quieto=!partida()&&i!==foco);
       if(duo)pasoDuo(duo,partida()||!foco?ent:nada,partida()?ent2:foco?ent:nada,DT);else paso(S,ent,DT);acum-=DT}}
     eventos(S);if(duo){eventos(duo.js[1]);eventos(duo)}hud();if(avT>0&&(avT-=dt)<=0)$('aviso').style.opacity=0;pistas();
     if(S.estado!=='juega'&&(fin-=dt)<=0)terminar(S.estado==='gano')}
